@@ -1721,7 +1721,18 @@ def export_csv_view(request, session_id):
         accuracy = (correct / len(attempts) * 100) if attempts else 0
         latencies = [attempt.response_latency_ms for attempt in attempts]
         avg_latency = (sum(latencies) / len(latencies) / 1000) if latencies else 0
-        description = 'Practice Round' if assessment_round.is_practice else f"Level {assessment_round.round_number}"
+        if assessment_round.is_practice:
+            description = 'Practice Round'
+        elif assessment_round.mode == 'target_match':
+            description = 'Target Match'
+        elif assessment_round.mode == 'shape_matching':
+            description = 'Shape Matching'
+        elif assessment_round.mode == 'shape_direction':
+            description = 'Shape + Direction'
+        elif assessment_round.mode == 'complex_matching':
+            description = 'Complex Matching'
+        else:
+            description = f"Level {assessment_round.round_number}"
         writer.writerow([
             assessment_round.round_number,
             description,
