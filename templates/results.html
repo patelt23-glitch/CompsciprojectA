@@ -138,7 +138,7 @@
     </div>
     <div class="metric-box-title">Overall Accuracy</div>
     <div class="metric-box-number">{{ result.accuracy_percent|floatformat:0 }}%</div>
-    <div class="metric-box-sub">{{ result.completed_pairs }} / {{ result.total_attempts }} correct</div>
+    <div class="metric-box-sub">{{ correct_attempts_count }} / {{ result.total_attempts }} correct</div>
   </div>
 
   <div class="metric-box">
