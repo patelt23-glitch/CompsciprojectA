@@ -455,7 +455,7 @@ class VisuospatialEngine {
         : ` pointing ${roundConfig.target.direction}`;
       this.targetMatchPanel.style.display = 'block';
       this.targetMatchLabel.textContent = `Find the ${targetShape}${targetDirection}`;
-      this.gameSubhead.textContent = 'Study the cards, then find both cards matching the target.';
+      this.gameSubhead.textContent = 'Study the cards, then select the card matching the target.';
       this.speak(`Target Match. Find the ${targetShape}${targetDirection}`);
     } else {
       this.targetMatchPanel.style.display = 'none';
@@ -660,7 +660,7 @@ class VisuospatialEngine {
     const card1 = this.selectedCards[0];
     const card2 = this.currentRound.mode === 'target_match' ? null : this.selectedCards[1];
 
-    // Target Match requires both cards to match the displayed target.
+    // Target Match requires the selected card to match the displayed target.
     let isMatch = card2 ? (card1.data.match_key === card2.data.match_key) : true;
     let targetShape = `${card1.data.shapeName} (${card1.data.direction})`;
     if (this.currentRound.mode === 'target_match' && this.currentRound.target) {

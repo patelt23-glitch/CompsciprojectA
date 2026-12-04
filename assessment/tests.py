@@ -439,7 +439,7 @@ class VisuospatialComprehensiveTests(TestCase):
         self.assertIn('direction', target_card)
 
     def test_target_match_server_validation(self):
-        """Target Match scoring requires both selected cards to match the deck target."""
+        """Target Match scoring validates selected cards against the displayed target."""
         raw_token = "target-match-token"
         session = AssessmentSession.objects.create(
             clinician=self.profile,
