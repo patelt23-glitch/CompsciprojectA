@@ -30,6 +30,7 @@ from .models import (
     AssessmentResult,
     calculate_age_bracket,
 )
+from .csv_reports import write_result_details
 
 User = get_user_model()
 
@@ -1335,6 +1336,11 @@ def results_view(request, session_id):
     if not hasattr(session, 'result'):
         return render(request, 'results_pending.html', {'session': session})
 
+    return render(request, 'results.html', _build_results_context(session))
+
+
+def _build_results_context(session):
+    """Use the same assessment metrics for the results page and CSV downloads."""
     result = session.result
     all_rounds = session.rounds.prefetch_related('attempts').order_by('round_number')
     scored_rounds = [r for r in all_rounds if not r.is_practice]
@@ -1377,6 +1383,11 @@ def results_view(request, session_id):
             'accuracy': round(acc, 1),
             'avg_latency_sec': round(avg_lat, 2),
             'completion_time_str': comp_str,
+            'mode': r.mode,
+            'study_time_sec': r.study_time_ms / 1000.0,
+            'completion_time_sec': comp_ms / 1000.0,
+            'fastest_latency_sec': min(latencies) / 1000.0 if latencies else None,
+            'slowest_latency_sec': max(latencies) / 1000.0 if latencies else None,
         }
         rounds_breakdown.append(row)
 
@@ -1582,6 +1593,8 @@ def results_view(request, session_id):
                 ) / 1000.0,
                 1
             ),
+            'response_change_ms': result.avg_latency_ms - previous_result.avg_latency_ms,
+            'completion_change_ms': result.completion_time_ms - previous_result.completion_time_ms,
         }
 
     history_sessions = list(patient_history)[-5:]
@@ -1610,6 +1623,8 @@ def results_view(request, session_id):
         'session': session,
         'result': result,
         'scored_rounds_count': len(scored_rounds),
+        'correct_attempts_count': result.total_attempts - result.mistakes,
+        'all_rounds': all_rounds,
         'rounds_breakdown': rounds_breakdown,
         'round_comparison_charts': round_comparison_charts,
         'round_comparison_json': json.dumps(round_comparison_charts),
@@ -1624,8 +1639,9 @@ def results_view(request, session_id):
         'progress_comparison': progress_comparison,
         'history_sessions': history_sessions,
         'progress_chart_json': json.dumps(progress_chart),
+        'progress_chart': progress_chart,
     }
-    return render(request, 'results.html', context)
+    return context
 
 
 @login_required
@@ -1671,6 +1687,7 @@ def export_csv_view(request, session_id):
         return HttpResponse('Assessment result pending.', status=404)
 
     result = session.result
+    report = _build_results_context(session)
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = f'attachment; filename="assessment_{session.id}.csv"'
     response.write('\ufeff')
@@ -1701,6 +1718,9 @@ def export_csv_view(request, session_id):
     writer.writerow(['Scoring Scope', 'Clinical rounds only; practice excluded'])
     writer.writerow(['Metric', 'Value', 'Unit'])
     writer.writerow(['Overall Accuracy', f"{result.accuracy_percent:.1f}", '%'])
+    writer.writerow(['Levels Completed', report['scored_rounds_count'], 'levels'])
+    writer.writerow(['Total Scored Levels', report['scored_rounds_count'], 'levels'])
+    writer.writerow(['Correct Attempts', report['correct_attempts_count'], 'attempts'])
     writer.writerow(['Scored Pair Target', result.completed_pairs, 'pairs'])
     writer.writerow(['Total Attempts', result.total_attempts, 'attempts'])
     writer.writerow(['Mistakes', result.mistakes, 'mistakes'])
@@ -1709,70 +1729,11 @@ def export_csv_view(request, session_id):
     writer.writerow(['Fastest Response Time', f"{result.fastest_latency_ms / 1000:.2f}", 'seconds'])
     writer.writerow(['Slowest Response Time', f"{result.slowest_latency_ms / 1000:.2f}", 'seconds'])
     writer.writerow(['Completion Time', f"{result.completion_time_ms / 1000:.1f}", 'seconds'])
+    writer.writerow(['Completion Time (display)', report['completion_time_str'], ''])
+    writer.writerow(['Error Rate (display)', report['error_rate_pct'], '%'])
     writer.writerow([])
 
-    writer.writerow(['ROUND-BY-ROUND PERFORMANCE'])
-    writer.writerow(['Round', 'Description', 'Pairs', 'Cards', 'Correct Attempts', 'Mistakes', 'Accuracy (%)', 'Average Response Time (seconds)', 'Mode', 'Is Practice', 'Included in Clinical Score', 'Total Attempts', 'Fastest Response Time (seconds)', 'Slowest Response Time (seconds)', 'Study Time (seconds)', 'Estimated Completion Time (seconds)'])
-    rounds = session.rounds.prefetch_related('attempts').order_by('round_number')
-    for assessment_round in rounds:
-        attempts = list(assessment_round.attempts.all())
-        correct = sum(1 for attempt in attempts if attempt.is_correct)
-        mistakes = len(attempts) - correct
-        accuracy = (correct / len(attempts) * 100) if attempts else 0
-        latencies = [attempt.response_latency_ms for attempt in attempts]
-        avg_latency = (sum(latencies) / len(latencies) / 1000) if latencies else 0
-        if assessment_round.is_practice:
-            description = 'Practice Round'
-        elif assessment_round.mode == 'target_match':
-            description = 'Target Match'
-        elif assessment_round.mode == 'shape_matching':
-            description = 'Shape Matching'
-        elif assessment_round.mode == 'shape_direction':
-            description = 'Shape + Direction'
-        elif assessment_round.mode == 'complex_matching':
-            description = 'Complex Matching'
-        else:
-            description = f"Level {assessment_round.round_number}"
-        writer.writerow([
-            assessment_round.round_number,
-            description,
-            assessment_round.pair_count,
-            assessment_round.card_count,
-            correct,
-            mistakes,
-            f"{accuracy:.1f}",
-            f"{avg_latency:.2f}",
-            assessment_round.mode,
-            assessment_round.is_practice,
-            not assessment_round.is_practice,
-            len(attempts),
-            f"{min(latencies) / 1000:.2f}" if latencies else '',
-            f"{max(latencies) / 1000:.2f}" if latencies else '',
-            f"{assessment_round.study_time_ms / 1000:.3f}",
-            f"{(sum(latencies) + assessment_round.study_time_ms) / 1000:.3f}",
-        ])
-
-    writer.writerow([])
-    writer.writerow(['ATTEMPT-LEVEL DATA'])
-    writer.writerow(['Session ID', 'Patient Code', 'Participant ID', 'Difficulty',
-                     'Round', 'Mode', 'Is Practice', 'Included in Clinical Score',
-                     'Attempt Number', 'Selected Cards (JSON)', 'Target Shape',
-                     'Is Correct', 'Response Time (milliseconds)',
-                     'Response Time (seconds)', 'Recorded At (ISO 8601)'])
-    for assessment_round in rounds:
-        for attempt in assessment_round.attempts.all():
-            writer.writerow([
-                str(session.id), session.patient_code,
-                session.participant_id or session.patient_code, session.difficulty,
-                assessment_round.round_number, assessment_round.mode,
-                assessment_round.is_practice, not assessment_round.is_practice,
-                attempt.attempt_number, json.dumps(attempt.selected_cards),
-                attempt.target_shape, attempt.is_correct, attempt.response_latency_ms,
-                f"{attempt.response_latency_ms / 1000:.3f}", attempt.created_at.isoformat(),
-            ])
-    writer.writerow([])
-    writer.writerow(['CLINICIAN NOTES'])
-    writer.writerow([result.clinician_notes or 'No notes recorded'])
+    write_result_details(writer, [report])
     return response
 
 
@@ -1785,7 +1746,7 @@ def dashboard_export_csv_view(request):
         clinician=clinician,
         status='COMPLETED',
         result__isnull=False,
-    ).select_related('result').order_by('-completed_at')
+    ).select_related('result', 'clinician').order_by('-completed_at')
 
     response = HttpResponse(content_type='text/csv; charset=utf-8')
     response['Content-Disposition'] = 'attachment; filename="all_assessment_results.csv"'
@@ -1798,6 +1759,7 @@ def dashboard_export_csv_view(request):
     writer.writerow(['Organization', clinician.organization or 'Independent'])
     writer.writerow(['Scope', 'All completed assessments'])
     writer.writerow(['Total Records', completed_sessions.count()])
+    writer.writerow(['Report layout', 'Assessment summary followed by detail tables keyed by Session ID and Patient Code'])
     writer.writerow([])
     writer.writerow([
         'Session ID',
@@ -1822,11 +1784,26 @@ def dashboard_export_csv_view(request):
         'Assessment Status',
         'Date Started (ISO 8601)',
         'Scoring Scope',
+        'Levels Completed',
+        'Total Scored Levels',
+        'Correct Attempts',
+        'Completion Time (display)',
+        'Error Rate (display %)',
+        'Attention Consistency',
+        'Attention Score',
+        'Response Time Variation (seconds)',
+        'Attention Description',
+        'Memory Change Across Levels (percentage points)',
+        'Memory Trend Description',
+        'Clinician Review Summary',
     ])
 
+    reports = []
     for s in completed_sessions:
         if hasattr(s, 'result'):
             r = s.result
+            report = _build_results_context(s)
+            reports.append(report)
             error_rate = (r.mistakes / r.total_attempts * 100) if r.total_attempts else 0
             writer.writerow([
                 str(s.id),
@@ -1851,8 +1828,22 @@ def dashboard_export_csv_view(request):
                 s.status,
                 s.started_at.isoformat() if s.started_at else '',
                 'Clinical rounds only; practice excluded',
+                report['scored_rounds_count'],
+                report['scored_rounds_count'],
+                report['correct_attempts_count'],
+                report['completion_time_str'],
+                report['error_rate_pct'],
+                report['attention']['label'],
+                report['attention']['score'],
+                report['attention']['variation_sec'],
+                report['attention']['subtext'],
+                report['memory']['change_percent'],
+                report['memory']['description'],
+                '\n'.join(report['review_summary']),
             ])
 
+    writer.writerow([])
+    write_result_details(writer, reports, include_session=True)
     return response
 
 
