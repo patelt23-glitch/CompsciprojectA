@@ -1,10 +1,9 @@
-#!/bin/bash
-echo "Starting Vercel static build..."
+#!/usr/bin/env bash
 
-# Ensure static directories and mirror folders exist
-mkdir -p staticfiles/static
-cp -r static/* staticfiles/ 2>/dev/null || true
-cp -r static/* staticfiles/static/ 2>/dev/null || true
+set -o errexit
 
-echo "Static files ready in staticfiles/ and staticfiles/static/!"
+pip install -r requirements.txt
 
+python manage.py collectstatic --no-input
+
+python manage.py migrate
