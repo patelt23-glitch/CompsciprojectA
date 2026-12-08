@@ -147,14 +147,24 @@ class VisuospatialEngine {
     }
   }
 
-  speak(text) {
-    if (this.isMuted || !('speechSynthesis' in window)) return;
+    speak(text) {
+    if (!('speechSynthesis' in window)) return;
+
+    if (this.currentRound && !this.currentRound.is_practice) {
+      window.speechSynthesis.cancel();
+      return;
+    }
+
+    if (this.isMuted) return;
+
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
+
       if (this.speechVoice) {
         utterance.voice = this.speechVoice;
       }
+
       utterance.rate = 0.95;
       utterance.pitch = 1.0;
       window.speechSynthesis.speak(utterance);
@@ -432,7 +442,13 @@ class VisuospatialEngine {
     this.isInputLocked = true; // Locked during study period
 
     // Configure Round Header & Accessibility
+
     const isPractice = roundConfig.is_practice;
+
+    if (!isPractice && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+
     const roundNumber = roundConfig.round_number;
     const totalRounds = this.rounds.length;
 
@@ -444,7 +460,6 @@ class VisuospatialEngine {
       this.roundBadge.textContent = label.toUpperCase();
       this.roundStatusLabel.textContent = this.t('assessment_tag');
     }
-
     this.gameTitle.textContent = this.t('study_title');
     this.gameSubhead.textContent = this.t('study_instruction');
 

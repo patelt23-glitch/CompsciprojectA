@@ -196,6 +196,102 @@
   </div>
 </div>
 
+
+    <section class="performance-summary">
+    <h2>Patient Performance Summary</h2>
+
+    <p class="performance-description">
+        Performance metrics calculated from scored assessment
+        rounds. Practice rounds are excluded.
+    </p>
+
+    <div class="performance-grid">
+
+        <div class="performance-card">
+            <span>Total Attempts</span>
+            <strong>{{ performance_summary.total_attempts }}</strong>
+        </div>
+
+        <div class="performance-card">
+            <span>Correct Attempts</span>
+            <strong>{{ performance_summary.correct_attempts }}</strong>
+        </div>
+
+        <div class="performance-card">
+            <span>Incorrect Attempts</span>
+            <strong>{{ performance_summary.incorrect_attempts }}</strong>
+        </div>
+
+        <div class="performance-card">
+            <span>Overall Accuracy</span>
+            <strong>{{ performance_summary.accuracy }}%</strong>
+        </div>
+
+        <div class="performance-card">
+            <span>Average Response Time (s)</span>
+            <strong>{{ performance_summary.average_response|default_if_none:"N/A" }}</strong>
+        </div>
+
+        <div class="performance-card">
+            <span>Median Response Time (s)</span>
+            <strong>{{ performance_summary.median_response|default_if_none:"N/A" }}</strong>
+        </div>
+
+        <div class="performance-card">
+            <span>Fastest Response (s)</span>
+            <strong>{{ performance_summary.fastest_response|default_if_none:"N/A" }}</strong>
+        </div>
+
+        <div class="performance-card">
+            <span>Slowest Response (s)</span>
+            <strong>{{ performance_summary.slowest_response|default_if_none:"N/A" }}</strong>
+        </div>
+
+        <div class="performance-card">
+            <span>Response Time Variation (s)</span>
+            <strong>{{ performance_summary.response_variation|default_if_none:"N/A" }}</strong>
+        </div>
+
+    </div>
+</section>
+
+<style>
+.performance-summary {
+    margin: 24px 0;
+}
+
+.performance-description {
+    color: #64748b;
+    font-size: 14px;
+    margin-bottom: 18px;
+}
+
+.performance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+}
+
+.performance-card {
+    background: var(--surface, #ffffff);
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.performance-card span {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.performance-card strong {
+    font-size: 26px;
+    font-weight: 700;
+}
+</style>
   <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
   <h3 style="font-size: 1.15rem; margin-bottom: 0.75rem;">Clinician Review Summary</h3>
 

@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.db import transaction, IntegrityError
 from django.db.models import Avg, Count, Q
 from django.conf import settings
-
+from .csv_reports import build_performance_summary
 from .models import (
     ClinicianProfile,
     PatientProfile,
@@ -1625,6 +1625,7 @@ def _build_results_context(session):
         'scored_rounds_count': len(scored_rounds),
         'correct_attempts_count': result.total_attempts - result.mistakes,
         'all_rounds': all_rounds,
+        'performance_summary': build_performance_summary(all_rounds),
         'rounds_breakdown': rounds_breakdown,
         'round_comparison_charts': round_comparison_charts,
         'round_comparison_json': json.dumps(round_comparison_charts),
