@@ -186,7 +186,7 @@ results from the dashboard. Exports remain restricted to the owning clinician.
 
 The session CSV has labeled patient/session information, performance summary,
 round performance, attempt-level data, and clinician notes sections. The dashboard
-CSV has one row per completed session with a saved result. Both use the saved
+CSV starts with one summary row per completed session with a saved result. Both use the saved
 `AssessmentResult` values shown in the dashboard/results for overall metrics.
 Practice attempts appear in the detailed report with explicit practice and
 clinical-score inclusion flags; they are excluded from overall clinical scores.
@@ -201,9 +201,20 @@ and slowest response times. `Scored Pair Target` is the configured number of pai
 in clinical rounds, not the number of successful attempts.
 
 Timestamps use ISO 8601 with timezone offsets. CSV files retain a UTF-8 BOM for
-Excel compatibility; the detailed session CSV contains separate tables rather
-than one rectangular dataset. The dashboard table is suitable for bulk analysis.
+Excel compatibility. Both downloads contain labeled tables rather than one
+rectangular dataset. The dashboard summary table remains suitable for bulk
+analysis; every later detail table includes session and patient identifiers.
 No database migration is required.
+
+Exports include all results-dashboard sections: patient and assessment details,
+levels completed, correct attempts, overall metrics, clinician review observations,
+performance by level, accuracy/response-time chart values, scored response-time
+trends, attention consistency, memory change, common error counts and percentages,
+previous-assessment comparisons, the same five recent assessments and patient
+progress chart values, raw attempts, and clinician notes. Charts are exported as
+their underlying data rows. The page and both downloads share the same metric
+builder, including round titles, rounding, and practice exclusions. The configured
+pair target remains separate from the count of correct attempts.
 
 Verification: `python manage.py test assessment --noinput` checks exports against
 results-page round metrics, saved overall metrics, and dashboard accuracy, as well
