@@ -30,6 +30,7 @@ class VisuospatialEngine {
     // Audio & Speech State
     this.audioCtx = null;
     this.isMuted = (this.audioVoice === 'No Voice');
+    this.isActualTest = false;
     this.speechVoice = null;
     this.recognition = null;
     this.isListening = false;
@@ -61,6 +62,8 @@ class VisuospatialEngine {
   }
 
   playFeedbackSound(type) {
+    if (this.isActualTest) return;
+    if (this.currentRound && !this.currentRound.is_practice) return;
     if (this.isMuted || !this.audioCtx) return;
     try {
       const now = this.audioCtx.currentTime;
@@ -149,6 +152,11 @@ class VisuospatialEngine {
 
     speak(text) {
     if (!('speechSynthesis' in window)) return;
+
+    if (this.isActualTest) {
+        window.speechSynthesis.cancel();
+        return;
+    }
 
     if (this.currentRound && !this.currentRound.is_practice) {
       window.speechSynthesis.cancel();
@@ -804,9 +812,20 @@ class VisuospatialEngine {
 
     const proceedBtn = document.getElementById('proceed-to-test-btn');
     if (proceedBtn) {
-      proceedBtn.addEventListener('click', () => {
-        this.loadRound(this.currentRoundIndex);
-      });
+     proceedBtn.addEventListener('click', () => {
+    this.isActualTest = true;
+      ['mute-toggle-btn', 'replay-audio-btn'].forEach(id => {
+    const button = document.getElementById(id);
+    if (button) {
+        button.style.display = 'none';
+    }
+});
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+    }
+
+    this.loadRound(this.currentRoundIndex);
+});
     }
   }
 
