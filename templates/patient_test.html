@@ -206,7 +206,7 @@
 
 {% block extra_scripts %}
 <script src="{% static 'js/translations.js' %}"></script>
-<script src="{% static 'js/assessment_engine.js' %}"></script>
+<script src="{% static 'js/assessment_engine.js' %}?v=20261207-4"></script>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     const roundsConfig = {{ rounds_json|safe }};

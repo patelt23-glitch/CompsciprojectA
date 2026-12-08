@@ -1,5 +1,5 @@
 """CSV tables for the same report data rendered by the results dashboard."""
-
+from statistics import mean, median, pstdev
 import json
 
 
@@ -14,6 +14,35 @@ def _table(writer, title, headers, reports, rows, include_session):
             writer.writerow(identifiers + list(row))
     writer.writerow([])
 
+def build_performance_summary(all_rounds):
+    attempts = [
+        attempt
+        for assessment_round in all_rounds
+        if not assessment_round.is_practice
+        for attempt in assessment_round.attempts.all()
+    ]
+
+    total = len(attempts)
+    correct = sum(1 for attempt in attempts if attempt.is_correct)
+    incorrect = total - correct
+
+    response_times = [
+        attempt.response_latency_ms / 1000
+        for attempt in attempts
+        if attempt.response_latency_ms is not None
+    ]
+
+    return {
+        'total_attempts': total,
+        'correct_attempts': correct,
+        'incorrect_attempts': incorrect,
+        'accuracy': round(correct / total * 100, 2) if total else 0,
+        'average_response': round(mean(response_times), 3) if response_times else None,
+        'median_response': round(median(response_times), 3) if response_times else None,
+        'fastest_response': round(min(response_times), 3) if response_times else None,
+        'slowest_response': round(max(response_times), 3) if response_times else None,
+        'response_variation': round(pstdev(response_times), 3) if response_times else None,
+    }
 
 def _round_rows(report):
     for row in report['rounds_breakdown']:
@@ -81,6 +110,30 @@ def _history_rows(report):
 
 def write_result_details(writer, reports, include_session=False):
     """Write readable chart-source tables; bulk tables identify each assessment."""
+
+    _table(writer, 'PATIENT PERFORMANCE SUMMARY', [
+        'Total Scored Attempts',
+        'Correct Attempts',
+        'Incorrect Attempts',
+        'Overall Accuracy (%)',
+        'Average Response Time (seconds)',
+        'Median Response Time (seconds)',
+        'Fastest Response Time (seconds)',
+        'Slowest Response Time (seconds)',
+        'Response Time Variation (seconds)',
+        'Completion Time Including All Rounds (milliseconds)',
+    ], reports, lambda report: [[
+        report['performance_summary']['total_attempts'],
+        report['performance_summary']['correct_attempts'],
+        report['performance_summary']['incorrect_attempts'],
+        report['performance_summary']['accuracy'],
+        report['performance_summary']['average_response'],
+        report['performance_summary']['median_response'],
+        report['performance_summary']['fastest_response'],
+        report['performance_summary']['slowest_response'],
+        report['performance_summary']['response_variation'],
+        report['result'].completion_time_ms,
+    ]], include_session)
     _table(writer, 'CLINICIAN REVIEW SUMMARY', ['Observation'], reports,
            lambda report: ([item] for item in report['review_summary']), include_session)
     _table(writer, 'ROUND-BY-ROUND PERFORMANCE', [
